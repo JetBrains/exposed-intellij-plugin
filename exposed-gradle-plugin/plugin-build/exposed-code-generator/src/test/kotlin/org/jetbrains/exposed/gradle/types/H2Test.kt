@@ -1,8 +1,10 @@
 package org.jetbrains.exposed.gradle.types
 
+import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.exposed.dao.id.LongIdTable
 import org.jetbrains.exposed.gradle.CompilationResultChecker
 import org.jetbrains.exposed.gradle.ExposedCodeGeneratorDBTest
+import org.jetbrains.exposed.gradle.getDatabaseExposedFileSpec
 import org.jetbrains.exposed.gradle.tests.TestDB
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.javatime.JavaLocalDateColumnType
@@ -40,6 +42,26 @@ class H2Test : ExposedCodeGeneratorDBTest("vartypes.sql", "h2", listOf(TestDB.H2
         checkColumnProperty("b1", "b1", BooleanColumnType())
         checkColumnProperty("b2", "b2", BooleanColumnType())
         checkColumnProperty("b3", "b3", BooleanColumnType())
+    }
+
+    @Test
+    fun booleanDefaults() = withDb(TestDB.H2) { db ->
+        exec("""
+            CREATE TABLE boolean_defaults (
+                excluded BOOLEAN DEFAULT FALSE NOT NULL,
+                enabled BOOLEAN DEFAULT TRUE NOT NULL,
+                unspecified BOOLEAN NOT NULL
+            )
+        """.trimIndent())
+        try {
+            val source = getDatabaseExposedFileSpec(db, "boolean_defaults").single().toString()
+            assertThat(source)
+                    .contains("""bool("excluded").default(false)""", """bool("enabled").default(true)""")
+                    .contains("""bool("unspecified")""")
+                    .doesNotContain("""bool("unspecified").default(""")
+        } finally {
+            exec("DROP TABLE boolean_defaults")
+        }
     }
 
     @Test

@@ -120,6 +120,12 @@ open class ColumnBuilder(column: Column, private val data: TableBuilderData? = n
         } else {
             add("%M(%S)", memberName, columnInfo.columnName)
         }
+
+        if (columnKClass == Boolean::class) {
+            column.defaultValue?.trim()?.lowercase()?.toBooleanStrictOrNull()?.let { defaultValue ->
+                add(".default(%L)", defaultValue)
+            }
+        }
     }
 
     private fun CodeBlock.Builder.generateAutoIncrementCall(column: Column) {
