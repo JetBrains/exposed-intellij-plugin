@@ -2,14 +2,53 @@ package org.jetbrains.exposed.gradle.types
 
 import org.jetbrains.exposed.dao.id.LongIdTable
 import org.jetbrains.exposed.gradle.CompilationResultChecker
+import org.jetbrains.exposed.gradle.DBDialect
+import org.jetbrains.exposed.gradle.ExposedCodeGenerator
+import org.jetbrains.exposed.gradle.ExposedCodeGeneratorConfiguration
 import org.jetbrains.exposed.gradle.ExposedCodeGeneratorDBTest
+import org.jetbrains.exposed.gradle.MetadataGetter
 import org.jetbrains.exposed.gradle.tests.TestDB
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.javatime.JavaLocalDateColumnType
 import org.jetbrains.exposed.sql.javatime.JavaLocalDateTimeColumnType
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class H2Test : ExposedCodeGeneratorDBTest("vartypes.sql", "h2", listOf(TestDB.H2, TestDB.H2_MYSQL)) {
+    @Test
+    fun selfReferenceBeforeInheritedId() = checkSelfReference(
+        """"ReportsTo" INT, "EmployeeId" INT AUTO_INCREMENT PRIMARY KEY"""
+    )
+
+    @Test
+    fun selfReferenceToMappedInheritedId() = checkSelfReference(
+        """"EmployeeId" INT AUTO_INCREMENT PRIMARY KEY, "ReportsTo" INT""",
+        mapOf("employees.employeeid" to """integer("employeeid")""")
+    )
+
+    private fun checkSelfReference(columns: String, mappings: Map<String, String> = emptyMap()) = withDb(TestDB.H2) {
+        exec("""CREATE TABLE employees (
+            $columns,
+            FOREIGN KEY ("ReportsTo") REFERENCES employees("EmployeeId")
+        )""")
+        try {
+            commit()
+            val employees = MetadataGetter(it.connection, it.user, it.pass).getTables()
+                .single { table -> table.name.equals("employees", ignoreCase = true) }
+            val config = ExposedCodeGeneratorConfiguration(columnMappings = mappings)
+            val generator = ExposedCodeGenerator(listOf(employees), config, DBDialect.H2)
+            val source = ExposedCodeGenerator.postProcessOutput(generator.generateExposedTables().single().toString())
+            assertEquals(
+                """object Employees : IntIdTable("employees", "employeeid") {
+                  |  val reportsTo: Column<Int?> = integer("reportsto").references(id).nullable()
+                  |}""".trimMargin(),
+                source.substring(source.indexOf("object Employees")).trim()
+            )
+        } finally {
+            exec("DROP TABLE employees")
+        }
+    }
+
     @Test
     fun integerTypes() = runTableTest("integer_types", "IntegerTypes") {
         checkColumnProperty("i1", "i1", IntegerColumnType())
