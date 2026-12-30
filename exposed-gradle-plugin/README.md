@@ -92,6 +92,12 @@ All of those parameters are optional; however, the expected behavior is that the
 By default, the generated files are written to `build/tables` directory (in case of a single file generation, the filename is `GeneratedTables.kt`). The parameter is `outputDirectory` and it can be set like all the other ones.
 
 
+### SQL time columns
+
+SQL `TIME` and `TIME WITHOUT TIME ZONE` generate Exposed Java Time `time(...)` columns of `java.time.LocalTime` (nullable where appropriate). A YAML mapping can also specify `shifts.opens: time("opens")` under `columnMappings`.
+
+Use this mapping only for local times of day. It does not represent offsets, elapsed times outside a day, or calendar intervals. No automatic `INTERVAL` to `Duration` conversion is provided.
+
 # Shadow plugin relocate extension for kotlin classes
 For now, [Shadow](https://github.com/johnrengelman/shadow) gradle plugin relocates kotlin classes not so good in a place of reflection.
 Some class metadata stayed not relocated that brakes the code in runtime. 

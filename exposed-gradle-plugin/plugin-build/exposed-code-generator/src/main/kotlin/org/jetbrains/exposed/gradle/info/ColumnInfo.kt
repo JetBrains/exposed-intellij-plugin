@@ -4,6 +4,7 @@ import org.jetbrains.exposed.gradle.getColumnName
 import org.jetbrains.exposed.sql.Table
 import org.jetbrains.exposed.sql.javatime.date
 import org.jetbrains.exposed.sql.javatime.datetime
+import org.jetbrains.exposed.sql.javatime.time
 import org.jetbrains.exposed.sql.statements.api.ExposedBlob
 import org.jetbrains.exposed.sql.Column as ExposedColumn
 import schemacrawler.schema.Column
@@ -14,6 +15,7 @@ import java.sql.Date
 import java.sql.Timestamp
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.util.*
 import kotlin.reflect.KClass
 import kotlin.reflect.KFunction
@@ -72,7 +74,7 @@ data class ColumnInfo(val column: Column) {
                 name.contains("char") ->
                     initializeColumnParameters(String::class, exposedChar)
                 name.contains("text") -> initializeColumnParameters(String::class, getExposedFunction("text"))
-                name.contains("time") ->
+                name.contains("timestamp") || name.contains("datetime") ->
                     initializeColumnParameters(LocalDateTime::class, Table::datetime)
                 name.contains("date") ->
                     initializeColumnParameters(LocalDate::class, Table::date)
@@ -90,7 +92,12 @@ data class ColumnInfo(val column: Column) {
         }
 
 
-        when (column.columnDataType.typeMappedClass) {
+        // Drivers may report TIME as java.sql.Time, LocalTime or String.
+        // Match the SQL type explicitly since offset times can share a JDBC class.
+        val sqlType = column.columnDataType.name.lowercase()
+        if (sqlType == "time" || sqlType == "time without time zone") {
+            initializeColumnParameters(LocalTime::class, Table::time)
+        } else when (column.columnDataType.typeMappedClass) {
             Integer::class.javaObjectType -> initializeInteger()
             Long::class.javaObjectType -> initializeColumnParameters(Long::class, getExposedFunction("long"))
             BigDecimal::class.javaObjectType -> initializeColumnParameters(BigDecimal::class, getExposedFunction("decimal"))

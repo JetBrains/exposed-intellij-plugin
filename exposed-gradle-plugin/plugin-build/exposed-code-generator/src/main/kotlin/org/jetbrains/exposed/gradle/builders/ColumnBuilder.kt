@@ -18,6 +18,7 @@ import schemacrawler.schema.TableConstraintType
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import kotlin.reflect.full.valueParameters
 import kotlin.reflect.jvm.javaMethod
 import org.jetbrains.exposed.sql.Column as ExposedColumn
@@ -343,6 +344,7 @@ open class MappedColumnBuilder(column: Column, private val columnMapping: String
         "char", "varchar", "text" -> String::class
         "date" -> LocalDate::class
         "datetime" -> LocalDateTime::class
+        "time" -> LocalTime::class
         else -> throw UnparseableExposedCallException("Unable to determine type of expression $functionCall and generate column.")
     }
 
@@ -352,7 +354,12 @@ open class MappedColumnBuilder(column: Column, private val columnMapping: String
     )
 
     override fun CodeBlock.Builder.generateExposedColumnFunctionCall(columnInfo: ColumnInfo) {
-        add(CodeBlock.of(columnMapping))
+        if (mappedColumnType == LocalTime::class) {
+            // Register the extension import even when every time column is mapped.
+            add("%M%L", MemberName("org.jetbrains.exposed.sql.javatime", "time"), columnMapping.removePrefix("time"))
+        } else {
+            add(CodeBlock.of(columnMapping))
+        }
     }
 }
 
