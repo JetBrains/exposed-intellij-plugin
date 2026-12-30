@@ -61,8 +61,15 @@ class TableBuilder(
      */
     fun generateExposedTableColumns() {
         val idColumn = tableInfo.idColumn
-        val columns = tableInfo.table.columns
-        for (column in columns) {
+        // An inherited id is available even to foreign keys preceding it in the schema.
+        val inheritedId = idColumn?.takeIf {
+            tableInfo.superclass in listOf(IntIdTable::class, LongIdTable::class, UUIDTable::class)
+        }
+        if (inheritedId != null) {
+            data.columnToPropertySpec[inheritedId] = IdColumnBuilder(inheritedId, data).build()
+        }
+        for (column in tableInfo.table.columns) {
+            if (column == inheritedId) continue
             try {
                 val columnMapping = data.columnNameToInitializerBlock[getColumnConfigName(column)]
                 val columnBuilder = if (columnMapping != null) {
@@ -81,10 +88,7 @@ class TableBuilder(
                 columnBuilder.generateExposedColumnInitializer(data.columnToPropertySpec, data.columnToTableSpec)
                 val columnPropertySpec = columnBuilder.build()
 
-                if (column != idColumn || tableInfo.superclass !in listOf(IntIdTable::class, LongIdTable::class, UUIDTable::class)) {
-                    builder.addProperty(columnPropertySpec)
-                }
-
+                builder.addProperty(columnPropertySpec)
                 data.columnToPropertySpec[column] = columnPropertySpec
             } catch (e: UnsupportedTypeException) {
                 logger.error("Unsupported type", e)
