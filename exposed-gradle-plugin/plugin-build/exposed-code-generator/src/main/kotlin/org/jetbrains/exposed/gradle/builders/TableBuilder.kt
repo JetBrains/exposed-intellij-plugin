@@ -29,17 +29,22 @@ class TableBuilder(
         private val data: TableBuilderData
 ) {
     private val tableInfo = TableInfo(table)
+    // An explicit enum key is a regular column, not an EntityID of its underlying JDBC type.
+    private val idColumn = tableInfo.idColumn?.takeUnless {
+        enumTypeName(data.columnNameToInitializerBlock[getColumnConfigName(it)]) != null
+    }
+    private val superclass = if (idColumn == null) org.jetbrains.exposed.sql.Table::class else tableInfo.superclass
     private val builder = TypeSpec.objectBuilder(getObjectNameForTable(table))
 
     private fun generateExposedIdTableDeclaration() {
-        val idColumn = tableInfo.idColumn!! // it's guaranteed to be non-null
+        val idColumn = requireNotNull(idColumn)
         val idColumnInfo = ColumnInfo(idColumn)
         val idColumnClass = idColumnInfo.columnKClass
-        if (tableInfo.superclass == IdTable::class) {
-            builder.superclass(tableInfo.superclass.parameterizedBy(idColumnClass!!))
+        if (superclass == IdTable::class) {
+            builder.superclass(superclass.parameterizedBy(idColumnClass!!))
             builder.addSuperclassConstructorParameter("%S", tableInfo.tableName)
         } else {
-            builder.superclass(tableInfo.superclass)
+            builder.superclass(superclass)
             builder.addSuperclassConstructorParameter("%S, %S", tableInfo.tableName, idColumnInfo.columnName)
         }
     }
@@ -48,10 +53,10 @@ class TableBuilder(
      * Generates a declaration including object name and superclass for table from [tableInfo].
      */
     fun generateExposedTableDeclaration() {
-        if (tableInfo.idColumn != null) {
+        if (idColumn != null) {
             generateExposedIdTableDeclaration()
         } else {
-            builder.superclass(tableInfo.superclass)
+            builder.superclass(superclass)
             builder.addSuperclassConstructorParameter("%S", tableInfo.tableName)
         }
     }
@@ -60,7 +65,6 @@ class TableBuilder(
      * Generates initialized column declarations for table from [tableInfo].
      */
     fun generateExposedTableColumns() {
-        val idColumn = tableInfo.idColumn
         val columns = tableInfo.table.columns
         for (column in columns) {
             try {
@@ -81,7 +85,7 @@ class TableBuilder(
                 columnBuilder.generateExposedColumnInitializer(data.columnToPropertySpec, data.columnToTableSpec)
                 val columnPropertySpec = columnBuilder.build()
 
-                if (column != idColumn || tableInfo.superclass !in listOf(IntIdTable::class, LongIdTable::class, UUIDTable::class)) {
+                if (column != idColumn || superclass !in listOf(IntIdTable::class, LongIdTable::class, UUIDTable::class)) {
                     builder.addProperty(columnPropertySpec)
                 }
 
@@ -96,7 +100,7 @@ class TableBuilder(
      * Generates a primary key for table from [tableInfo]
      */
     fun generateExposedTablePrimaryKey() {
-        if (tableInfo.primaryKeyColumns.isEmpty() || tableInfo.superclass in listOf(IntIdTable::class, LongIdTable::class, UUIDTable::class)) {
+        if (tableInfo.primaryKeyColumns.isEmpty() || superclass in listOf(IntIdTable::class, LongIdTable::class, UUIDTable::class)) {
             return
         }
 
@@ -105,8 +109,8 @@ class TableBuilder(
                     ?: throw ReferencedColumnNotFoundException("Primary key column ${it.fullName} not found.")
         }
         val primaryKey =
-                PropertySpec.builder("primaryKey", ClassName("", "PrimaryKey"), KModifier.OVERRIDE)
-                        .initializer(CodeBlock.of("%M(${primaryKeys.joinToString(", ")})", MemberName("", "PrimaryKey")))
+                PropertySpec.builder("primaryKey", org.jetbrains.exposed.sql.Table.PrimaryKey::class, KModifier.OVERRIDE)
+                        .initializer(CodeBlock.of("PrimaryKey(%L)", primaryKeys.joinToString(", ")))
                         .build()
         builder.addProperty(primaryKey)
     }
