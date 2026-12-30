@@ -87,6 +87,30 @@ All of those parameters are optional; however, the expected behavior is that the
     4. `collate` -- specify collation method for all string (`char`/`varchar`/`text`) columns in the database (e.g. `NOCASE` for SQLite)
     5. `columnMappings` -- in case the code generator is unable to provide a satisfactory definition for the column, it's possible to provide its definition directly in form of Exposed code (e.g. in order to map certain `Double` columns to `float`, use the following: `mapped_column_table.float_column: float("float_column")`; the column should be addressed as `[table_name].[column_name]`)
     
+### Explicit enum columns
+
+Supply the Kotlin enum and the complete Exposed call in the YAML configuration. Use a simple name for an enum in the generated package or a fully qualified name for an external enum. The generator adds `.nullable()` from the schema.
+
+For example, given an existing PostgreSQL type `order_status` whose labels match the names in `example.OrderStatus`, use the PostgreSQL JDBC driver in the application and map the column as follows.
+
+```yaml
+packageName: example.tables
+columnMappings:
+  orders.status: >-
+    customEnumeration<example.OrderStatus>(
+      "status", "order_status",
+      { value -> example.OrderStatus.valueOf(value.toString()) },
+      { status -> org.postgresql.util.PGobject().apply {
+          type = "order_status"
+          value = status.name
+      } }
+    )
+  orders.priority: enumerationByName<Priority>("priority", 32, Priority::class)
+  orders.kind: enumeration<Kind>("kind", Kind::class)
+```
+
+Here `Priority` and `Kind` live in `example.tables`. The priority column stores names in a string column and the kind column stores integer ordinals. Keep enum entries in stable order for ordinal storage. The generator does not infer enum labels or create Kotlin enum classes.
+
 ### Output directory:
 
 By default, the generated files are written to `build/tables` directory (in case of a single file generation, the filename is `GeneratedTables.kt`). The parameter is `outputDirectory` and it can be set like all the other ones.
