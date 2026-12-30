@@ -31,6 +31,7 @@ abstract class ExposedGradlePlugin : Plugin<Project> {
             it.collate.set(getStringProperty(project, extension, "collate"))
             // TODO
             it.columnMappings.set(extension.columnMappings)
+            it.excludeTables.set(extension.excludeTables)
 
             it.configFilename.set(extension.configFilename)
 

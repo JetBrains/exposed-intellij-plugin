@@ -71,6 +71,7 @@ class ExposedCodeGenerator {
             columnNameToInitializerBlock.putAll(configuration.columnMappings)
         }
 
+        val includedTables = tables.filterNot(configuration::excludes)
         return if (configuration.generateSingleFile) {
             val fileSpec = FileSpec.builder(
                     configuration.packageName,
@@ -80,11 +81,11 @@ class ExposedCodeGenerator {
                         configuration.generatedFileName
                     }
             )
-            tables.forEach { fileSpec.addType(generateExposedTable(it, configuration)) }
+            includedTables.forEach { fileSpec.addType(generateExposedTable(it, configuration)) }
             listOf(fileSpec.build())
         } else {
             val fileSpecs = mutableListOf<FileSpec>()
-            for (table in tables) {
+            for (table in includedTables) {
                 val fileSpec = FileSpec.builder(configuration.packageName, table.fullName.toCamelCase(capitalizeFirst = true))
                 fileSpec.addType(generateExposedTable(table, configuration))
                 fileSpecs.add(fileSpec.build())

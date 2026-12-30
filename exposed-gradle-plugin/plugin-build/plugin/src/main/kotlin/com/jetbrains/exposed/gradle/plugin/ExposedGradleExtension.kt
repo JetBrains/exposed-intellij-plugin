@@ -31,6 +31,7 @@ abstract class ExposedGradleExtension @Inject constructor(project: Project) {
 //    var generateSingleFile: Boolean = true
     var generatedFileName: String? = null
     var collate: String? = null
+    var excludeTables: List<String> = emptyList()
     var columnMappings: Map<String, String> = mutableMapOf()
 
     var configFilename: String? = null

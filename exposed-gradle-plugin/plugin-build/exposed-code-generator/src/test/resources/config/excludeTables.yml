@@ -1,0 +1,4 @@
+generateSingleFile: false
+excludeTables:
+  - audit.history
+  - migrations

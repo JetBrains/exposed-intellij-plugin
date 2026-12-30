@@ -86,7 +86,16 @@ All of those parameters are optional; however, the expected behavior is that the
     3. `generatedFileName` -- specify only when `generateSingleFile = true`; the name of the file to be generated. Default filename is `GeneratedTables.kt`
     4. `collate` -- specify collation method for all string (`char`/`varchar`/`text`) columns in the database (e.g. `NOCASE` for SQLite)
     5. `columnMappings` -- in case the code generator is unable to provide a satisfactory definition for the column, it's possible to provide its definition directly in form of Exposed code (e.g. in order to map certain `Double` columns to `float`, use the following: `mapped_column_table.float_column: float("float_column")`; the column should be addressed as `[table_name].[column_name]`)
-    
+    6. `excludeTables` skips exact table names (case-insensitive, no wildcards). The default empty list keeps every table. A bare name matches all schemas. Use `schema.table` to skip just one. Foreign keys to skipped tables keep their scalar columns and omit the reference.
+
+Set `excludeTables = listOf("flyway_schema_history", "audit.changelog")` in the Kotlin DSL or generator configuration. When using `configFilename`, put the list in that YAML file instead. If you generate a file per table, clean the generated output directory before regenerating to remove files from earlier runs.
+
+```yaml
+excludeTables:
+  - flyway_schema_history
+  - audit.changelog
+```
+
 ### Output directory:
 
 By default, the generated files are written to `build/tables` directory (in case of a single file generation, the filename is `GeneratedTables.kt`). The parameter is `outputDirectory` and it can be set like all the other ones.
