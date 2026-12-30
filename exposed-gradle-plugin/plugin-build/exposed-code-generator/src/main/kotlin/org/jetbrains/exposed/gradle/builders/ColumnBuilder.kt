@@ -134,6 +134,7 @@ open class ColumnBuilder(column: Column, private val data: TableBuilderData? = n
             columnToTableSpec: Map<Column, TypeSpec>
     ) {
         if (column.referencedColumn != null) {
+            if (data?.configuration?.excludes(column.referencedColumn.parent) == true) return
             val referencedColumnProperty = columnToPropertySpec[column.referencedColumn]
                     ?: throw ReferencedColumnNotFoundException(
                             "Column ${column.referencedColumn.fullName} referenced by ${column.fullName} not found."

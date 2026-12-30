@@ -3,9 +3,11 @@ package com.jetbrains.exposed.gradle.plugin
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.plugins.BasePlugin
+import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.TaskAction
@@ -13,6 +15,7 @@ import org.gradle.api.tasks.options.Option
 import org.jetbrains.exposed.gradle.ExposedCodeGenerator
 import org.jetbrains.exposed.gradle.ExposedCodeGeneratorConfiguration
 import org.jetbrains.exposed.gradle.MetadataGetter
+import java.io.File
 
 
 abstract class ExposedGenerateCodeTask : DefaultTask() {
@@ -103,9 +106,23 @@ abstract class ExposedGenerateCodeTask : DefaultTask() {
     abstract val columnMappings: MapProperty<String, String>
 
     @get:Input
+    @get:Optional
+    abstract val excludeTables: ListProperty<String>
+
+    @Option(option = "excludeTables", description = "Table or schema.table to skip, repeat for multiple tables")
+    fun excludeTables(names: List<String>) {
+        excludeTables.set(names)
+    }
+
+    @get:Input
     @get:Option(option = "configFilename", description = "Config filename")
     @get:Optional
     abstract val configFilename: Property<String>
+
+    @get:InputFile
+    @get:Optional
+    val configFile: File?
+        get() = configFilename.orNull?.let(::File)
 
 
     @get:OutputDirectory
@@ -130,8 +147,9 @@ abstract class ExposedGenerateCodeTask : DefaultTask() {
 
 
         val tables = metadataGetter.getTables().filterUtilTables()
-        val exposedCodeGenerator = if (configFilename.orNull != null) {
-            ExposedCodeGenerator(tables, configFilename.get())
+        val yaml = configFile
+        val exposedCodeGenerator = if (yaml != null) {
+            ExposedCodeGenerator(tables, yaml.path)
         } else {
             val config = ExposedCodeGeneratorConfiguration(
                     packageName.getOrElse(""),
@@ -139,7 +157,8 @@ abstract class ExposedGenerateCodeTask : DefaultTask() {
                     true,
                     generatedFileName.orNull,
                     collate.orNull,
-                    columnMappings.getOrElse(emptyMap())
+                    columnMappings.getOrElse(emptyMap()),
+                    excludeTables.getOrElse(emptyList())
             )
             ExposedCodeGenerator(tables, config)
         }
